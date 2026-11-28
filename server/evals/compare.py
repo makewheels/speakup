@@ -12,7 +12,6 @@ KEY_ENV 是环境变量名——key 永不出现在命令行、报告和 git 里
 与 scripts/compare_models.py（已退役）的区别：
 - 不再散落的 monkey-patch：client 构造/换单例收敛在 build_client + harness.use_client
 - 多 trial，按 pass@k / pass^k 判（和 evals.run 同口径）
-- 调用打 langfuse environment=eval + model:<label> tag
 - 原始结果同时落 JSON，省去事后拼 log 的一次性脚本
 """
 
@@ -315,15 +314,6 @@ def main() -> int:
 
     print(f"▶ {len(specs)} models × {len(tasks)} tasks × {args.trials} trials")
     results = asyncio.run(run_compare(specs, tasks, args.trials, args.concurrency))
-
-    # 结果回写 Langfuse（未配 LANGFUSE_* 时 no-op）；flush 在回写后统一冲队列
-    from evals import langfuse_report
-    for label, reports in results.items():
-        langfuse_report.publish(args.suite, langfuse_report.default_run_name(label),
-                                reports, args.trials)
-
-    from services import llm_trace
-    llm_trace.flush()
 
     print(render_summary(results, k=args.trials))
 

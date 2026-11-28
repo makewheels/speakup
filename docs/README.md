@@ -18,7 +18,6 @@ docs/
 ├── 原型设计/            # UI 设计稿画布原型（SpeakUp.html，非运行代码）
 ├── 脚本说明.md          # scripts/ 与 server/scripts/ 用途
 ├── deploy.md            # 部署指南
-└── langfuse.md          # Langfuse 自托管与埋点
 ```
 
 ## 文档地图
@@ -37,8 +36,7 @@ docs/
 | `docs/原型设计/` | UI 设计稿画布原型（SpeakUp.html） | — |
 | `docs/脚本说明.md` | scripts/ 与 server/scripts/ 各脚本用途 | 脚本增删时同步 |
 | `docs/deploy.md` | 部署指南（架构 / 首次部署 / 回滚 / 运维命令） | 部署形态变化时同步 |
-| `docs/langfuse.md` | Langfuse 自托管部署、埋点与踩坑记录 | 部署/埋点变化时同步 |
-| `server/evals/README.md` | 评测集跑法 / 任务文件格式 / Langfuse 回写 | evals 代码变化时同步 |
+| `server/evals/README.md` | 评测集跑法 / 任务文件格式 | evals 代码变化时同步 |
 | `CONTRIBUTING.md` | 开发流程 / 测试分层 / CHANGELOG 格式（人 + agent 共用） | 流程变化时同步 |
 | `AGENTS.md` | AI agent 入口：代码地图 / 敏感信息约定 / 部署运维 | 结构变化时同步 |
 

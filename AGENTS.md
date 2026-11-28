@@ -51,7 +51,6 @@ speakup/
 │   ├── 原型设计/            # UI 设计稿画布原型（SpeakUp.html，非运行代码）
 │   ├── 脚本说明.md          # scripts/ 与 server/scripts/ 各脚本用途
 │   ├── deploy.md            # 部署指南（架构/首次部署/回滚/运维命令）
-│   ├── langfuse.md          # Langfuse 自托管部署与埋点
 │   └── design/              # 当前数据模型与设计事实（不记录实施进度）
 │       ├── spec.md          # 产品功能文档（定位/用户旅程/逐页 UI 规格）
 │       ├── schema.md        # MongoDB 集合 schema（数据模型事实源）
@@ -119,7 +118,7 @@ git push master  # GitHub Actions → 构建镜像 → 推 ACR → SSH compose u
 | 生产 SSH host / user / 内网 IP | Infisical `speakup/prod/deployment` 与 `speakup/prod/db` |
 | 文字 / 图片 / 语音 / 视频 LLM Key | Infisical `speakup/<env>/llm`；跨项目共用值从 `common` 后加载覆盖 |
 | MongoDB 连接串 | Infisical `speakup/<env>/db` |
-| OSS / Langfuse | Infisical `speakup/<env>/oss`、`speakup/<env>/langfuse` |
+| OSS | Infisical `speakup/<env>/oss` |
 | 运营通知飞书应用凭据 / 功能邮件 | Infisical `speakup/prod/notifications` |
 | SSH 与 ACR 凭据 | Infisical `speakup/prod/deployment`；仅在流水线临时目录中落盘 |
 
