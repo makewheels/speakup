@@ -32,7 +32,6 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from db.connection import get_db
-from services import llm_trace
 from utils.data_source import normalize_source_type
 from utils.id_generator import llm_call_id
 
@@ -90,14 +89,11 @@ def estimate_video_cost(model: str) -> float:
 
 # ---------- 写库（fire-and-forget 安全包装） ----------
 
-async def _safe_insert(doc: dict, *, _trace: bool = True) -> None:
+async def _safe_insert(doc: dict) -> None:
     try:
         await get_db().llmCalls.insert_one(doc)
     except Exception as e:
         logger.warning("llmCalls 写入失败（不影响主路径）: %s", e)
-    # 双写 Langfuse。audited_invoke 已用 start/finish 精确埋点的文档传 _trace=False 防重
-    if _trace:
-        llm_trace.log_call(doc)
 
 
 # ---------- 公共 API ----------
@@ -188,12 +184,6 @@ async def audited_invoke(
     # 完整请求记录：全量 messages（一条不丢）+ 生成参数——systemPrompt/userPrompt 保留兼容旧读取方
     full_messages = serialize_messages(messages)
     params = client_params(client)
-    tracer = llm_trace.start(
-        kind=kind,
-        link_to=link_to,
-        input={"messages": full_messages, "params": params},
-    )
-
     try:
         resp = await client.ainvoke(messages)
         raw = content_to_text(resp.content)
@@ -238,8 +228,7 @@ async def audited_invoke(
         "linkedTo": link_to or {},
         "createdAt": datetime.now(timezone.utc),
     }
-    llm_trace.finish(tracer, doc)
-    await _safe_insert(doc, _trace=False)
+    await _safe_insert(doc)
 
     return {
         "raw": raw,

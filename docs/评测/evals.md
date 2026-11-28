@@ -140,7 +140,6 @@ uv run python -m evals.compare \
 
 - 模型 spec：`name[@base_url[@KEY_ENV]]`，KEY_ENV 是环境变量名（key 不上命令行）
 - `--ping` 只探活不评测；报告（HTML+JSON）默认输出到 `mktemp` 目录
-- 所有调用打 langfuse `environment=eval` + `model:<名字>` tag，可按模型过滤 trace
 
 历史结论（2026-06-24，火山方舟 Coding Plan，旧 1-trial 口径）：
 
@@ -175,9 +174,5 @@ uv run python -m evals.compare \
 
 - **PR 自动跑**：`.github/workflows/evals.yml` 已提供手动触发（workflow_dispatch，百炼 key，
   报告传 artifact）；基线 pass^k 没到 100% 之前不接 PR 自动门禁，避免随机性误报
-- **Langfuse 结果页**：2026-08-17 起 evals 跑完会把结果回写 Langfuse dev project
-  （experiment run + `eval-pass` / `pass@k` / `pass^k` score；CI 手动触发同样回写），
-  在 Datasets → 数据集 → Experiments 看；HTML 报告仍是主详细报告（grader 理由、逐 trial 原文）。
-  细节见 `server/evals/README.md` 的 Langfuse 回写一节
 - **prod failure 自动导入**：脚本化 `llmCalls → capability/` 的管道还没写
 - **AI 输出双语**：UI 与模型内容分开；gaps 的英语表达和中文解释仍需各自保证语言约束
