@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 
 import websockets
 
+from utils import wav as wavutil
 from config import (
     PRONUNCIATION_APP_ID,
     PRONUNCIATION_ENABLED,
@@ -121,36 +122,17 @@ def _safe_suffix(suffix: str) -> str:
     return value if value in {"webm", "ogg", "m4a", "mp4", "wav", "mp3"} else "webm"
 
 
-def _convert_to_wav(
-    audio_bytes: bytes,
-    suffix: str,
-    *,
-    start_ms: int | None = None,
-    end_ms: int | None = None,
-) -> bytes:
-    with tempfile.TemporaryDirectory(prefix="speakup-pronunciation-") as temp_dir:
-        source = Path(temp_dir) / f"input.{_safe_suffix(suffix)}"
-        target = Path(temp_dir) / "output.wav"
-        source.write_bytes(audio_bytes)
-        command = ["ffmpeg", "-v", "error", "-y"]
-        if start_ms is not None:
-            command += ["-ss", f"{max(0, start_ms) / 1000:.3f}"]
-        command += ["-i", str(source)]
-        if end_ms is not None and start_ms is not None:
-            command += ["-t", f"{max(0.1, (end_ms - start_ms) / 1000):.3f}"]
-        else:
-            command += ["-t", "60"]
-        command += ["-ac", "1", "-ar", "16000", "-sample_fmt", "s16", "-f", "wav", str(target)]
-        completed = subprocess.run(command, capture_output=True, check=False)
-        if completed.returncode != 0 or not target.exists():
-            raise PronunciationError("audio conversion failed")
-        return target.read_bytes()
-
-
 async def _wav(audio_bytes: bytes, suffix: str, start_ms=None, end_ms=None) -> bytes:
-    return await asyncio.to_thread(
-        _convert_to_wav, audio_bytes, suffix, start_ms=start_ms, end_ms=end_ms
-    )
+    """前端已上传 16k 单声道 WAV；这里只按毫秒切片，不重新编码（不需要 ffmpeg）。"""
+    if suffix.lower().lstrip(".") != "wav":
+        raise PronunciationError("需要 WAV 音频（请刷新页面，新版会在浏览器里转码）")
+    try:
+        if start_ms is None:
+            return audio_bytes
+        end = end_ms if end_ms is not None else start_ms + 60000
+        return wavutil.slice_ms(audio_bytes, start_ms, end)
+    except wavutil.WavError as exc:
+        raise PronunciationError("audio conversion failed") from exc
 
 
 async def extract_pronunciation_clip(

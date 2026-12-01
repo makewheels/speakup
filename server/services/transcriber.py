@@ -1,7 +1,8 @@
 """音频转写服务：百炼 Qwen-ASR，保留火山 Seed-ASR 回退分支。
 
-前端浏览器录音格式不一致：iOS 录 m4a/mp4、Android 录 webm/ogg。
-百炼分支用 ffmpeg 转为 16k mono WAV 后走 HTTP；火山分支仍转为 raw PCM。
+**转码在浏览器完成**：前端统一上传 16k / 单声道 / 16bit PCM WAV，
+服务端不再调用 ffmpeg —— 云函数里没有它，也不该由服务端做这件事。
+百炼分支直接把 WAV 作为 Data URL 发出去；火山分支拆掉 WAV 头拿裸 PCM。
 """
 
 import asyncio
@@ -17,6 +18,7 @@ from pathlib import Path
 import httpx
 import websockets
 
+from utils import wav as wavutil
 from config import (
     ASR_MODEL,
     ASR_RESOURCE_ID,
@@ -157,53 +159,9 @@ def _capitalize_sentences(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-async def _to_pcm(audio_bytes: bytes, suffix: str) -> bytes:
-    """ffmpeg 转 16k mono s16le PCM，统一编码避免 webm/m4a 兼容问题。"""
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as src:
-        src.write(audio_bytes)
-        src_path = src.name
-    dst_path = src_path + ".pcm"
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-y", "-i", src_path,
-            "-ar", "16000", "-ac", "1", "-f", "s16le", "-acodec", "pcm_s16le",
-            dst_path,
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            raise RuntimeError(f"ffmpeg failed: {stderr.decode()[:200]}")
-        return Path(dst_path).read_bytes()
-    finally:
-        Path(src_path).unlink(missing_ok=True)
-        Path(dst_path).unlink(missing_ok=True)
-
-
-async def _to_wav(audio_bytes: bytes, suffix: str) -> bytes:
-    """ffmpeg 转 16k mono PCM WAV，供百炼 Base64 Data URL 输入。"""
-    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as src:
-        src.write(audio_bytes)
-        src_path = src.name
-    dst_path = src_path + ".wav"
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-y", "-i", src_path,
-            "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
-            dst_path,
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            raise RuntimeError(f"ffmpeg failed: {stderr.decode()[:200]}")
-        return Path(dst_path).read_bytes()
-    finally:
-        Path(src_path).unlink(missing_ok=True)
-        Path(dst_path).unlink(missing_ok=True)
-
-
 async def _transcribe_dashscope(audio_bytes: bytes, suffix: str) -> str:
-    wav = await _to_wav(audio_bytes, suffix)
-    data_uri = "data:audio/wav;base64," + base64.b64encode(wav).decode("ascii")
+    # 前端已转好 16k 单声道 WAV，直接发；不再经过 ffmpeg
+    data_uri = "data:audio/wav;base64," + base64.b64encode(audio_bytes).decode("ascii")
     payload = {
         "model": ASR_MODEL,
         "messages": [{
@@ -226,7 +184,7 @@ async def _transcribe_dashscope(audio_bytes: bytes, suffix: str) -> str:
 
 
 async def _transcribe_volcengine(audio_bytes: bytes, suffix: str) -> str:
-    pcm = await _to_pcm(audio_bytes, suffix)
+    pcm = wavutil.to_pcm(audio_bytes)  # WAV → 裸 PCM，不重编码
     headers = {
         "Authorization": f"Bearer {VOICE_API_KEY}",
         "X-Api-Key": VOICE_API_KEY,
@@ -265,14 +223,18 @@ async def _transcribe_volcengine(audio_bytes: bytes, suffix: str) -> str:
 
 
 async def transcribe(audio_bytes: bytes, content_type: str = "") -> str:
-    """把任意主流浏览器录音转成英文文字。"""
-    suffix = ".webm"
-    if "mp4" in content_type or "m4a" in content_type or "aac" in content_type:
-        suffix = ".m4a"
-    elif "ogg" in content_type:
-        suffix = ".ogg"
-    elif "wav" in content_type:
-        suffix = ".wav"
+    """把浏览器录音转成英文文字。
+
+    只接受前端转好的 WAV（16k / 单声道 / 16bit）。老版本客户端还在传 webm/m4a，
+    这里直接报错并提示刷新 —— 服务端不再做转码。
+    """
+    try:
+        wavutil.parse(audio_bytes)
+    except wavutil.WavError as exc:
+        raise RuntimeError(
+            "音频格式不受支持：请刷新页面（新版录音会在浏览器里转成 WAV 再上传）"
+        ) from exc
+    suffix = ".wav"
 
     if VOICE_PROVIDER == "dashscope":
         text = await _transcribe_dashscope(audio_bytes, suffix)
