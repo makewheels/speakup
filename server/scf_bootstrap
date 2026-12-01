@@ -1,0 +1,6 @@
+#!/bin/bash
+# 腾讯云 SCF 自定义运行时入口：SCF 会把请求转发到 9000 端口
+set -e
+cd "$(dirname "$0")"
+export PORT="${PORT:-9000}"
+exec python3 -m adapters.serve

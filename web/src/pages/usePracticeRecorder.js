@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { toWav16kMono } from "../lib/wav";
+
 const PREFERRED_MIME_TYPES = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"];
 
 function formatElapsed(totalSeconds) {
@@ -79,7 +81,7 @@ export default function usePracticeRecorder() {
     setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return url || ""; });
   };
 
-  const handleRecorderStop = (blob, stream) => {
+  const handleRecorderStop = async (blob, stream) => {
     stream.getTracks().forEach((tr) => tr.stop());
     clearInterval(timerRef.current);
     setPaused(false);
@@ -89,9 +91,16 @@ export default function usePracticeRecorder() {
       discardRef.current = false;
       return;
     }
-    audioChunksRef.current = blob;
-    setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(blob); });
-    completeRef.current?.(blob);
+    // 在浏览器里转成 16k 单声道 WAV：服务端（云函数）不再依赖 ffmpeg
+    let wavBlob = blob;
+    try {
+      wavBlob = await toWav16kMono(blob);
+    } catch (err) {
+      console.warn("本地转码失败，退回原始录音（服务端可能拒绝）:", err);
+    }
+    audioChunksRef.current = wavBlob;
+    setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(wavBlob); });
+    completeRef.current?.(wavBlob);
   };
 
   const startCapture = useCallback(async ({ onComplete, onMicError } = {}) => {
