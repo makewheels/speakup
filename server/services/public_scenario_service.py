@@ -8,11 +8,6 @@ from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 
-import yaml
-from langchain_core.messages import HumanMessage, SystemMessage
-from pymongo import ReturnDocument
-from pymongo.errors import DuplicateKeyError
-
 from db.connection import get_db
 from services.corrector import _get_client
 from services.llm_audit import audited_invoke
@@ -92,6 +87,8 @@ kind：{kind}
 
 def load_taxonomy() -> dict:
     """从 yaml 加载主题骨架。每次调用都重新读，方便热更新。"""
+    import yaml
+
     with open(TAXONOMY_PATH, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
@@ -197,6 +194,8 @@ async def _llm_spec_for_coord(
     existing_examples: list[dict] | None = None,
 ) -> dict:
     """调 LLM 按坐标编故事，返回解析后的 spec dict（不入库不生图）。"""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     system_prompt = PUBLIC_GEN_PROMPT.format(
         domain=coord["domainName"],
         sub=coord["subName"],
@@ -226,6 +225,9 @@ async def _llm_spec_for_coord(
 
 async def _acquire_generation_lease(sub_id: str) -> str | None:
     """给子场景加跨进程租约，避免多个请求同时看到 actual<target 后超发。"""
+    from pymongo import ReturnDocument
+    from pymongo.errors import DuplicateKeyError
+
     now = datetime.now(timezone.utc)
     token = secrets.token_urlsafe(18)
     try:

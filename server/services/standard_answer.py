@@ -9,7 +9,6 @@ import logging
 import re
 from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from services.llm_audit import audited_invoke, content_to_text
@@ -72,6 +71,8 @@ def _question_snapshot(scenario: dict | None) -> dict:
 
 def build_standard_answer_messages(scenario: dict | None) -> list:
     """构造只含题目白名单快照的消息；函数签名刻意不接收用户作答。"""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     question = _question_snapshot(scenario)
     user = "题目如下，请独立作答：\n" + json.dumps(question, ensure_ascii=False, sort_keys=True)
     return [SystemMessage(content=STANDARD_ANSWER_SYSTEM_PROMPT), HumanMessage(content=user)]

@@ -1,14 +1,18 @@
 """阿里云 OSS 对象存储服务。私有桶：只存 key，URL 一律读取时现签。"""
 
 import asyncio
-from dataclasses import dataclass
 from collections.abc import Iterator
-
-import oss2
+from dataclasses import dataclass
+from threading import Lock
+from typing import TYPE_CHECKING
 
 from config import OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_ENDPOINT, OSS_BUCKET
 
+if TYPE_CHECKING:
+    from oss2 import Bucket
+
 _bucket = None
+_bucket_lock = Lock()
 
 
 @dataclass(frozen=True)
@@ -20,12 +24,17 @@ class ObjectInfo:
     last_modified: int | None = None
 
 
-def _get_bucket() -> oss2.Bucket:
+def _get_bucket() -> "Bucket":
     global _bucket
-    if _bucket is None:
-        auth = oss2.Auth(OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET)
-        _bucket = oss2.Bucket(auth, OSS_ENDPOINT, OSS_BUCKET)
-    return _bucket
+    if _bucket is not None:
+        return _bucket
+    with _bucket_lock:
+        if _bucket is None:
+            import oss2
+
+            auth = oss2.Auth(OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET)
+            _bucket = oss2.Bucket(auth, OSS_ENDPOINT, OSS_BUCKET)
+        return _bucket
 
 
 def upload_bytes(key: str, data: bytes, content_type: str = "image/jpeg") -> None:
@@ -77,7 +86,9 @@ def object_info(key: str) -> ObjectInfo:
 
 
 def iter_objects(prefix: str) -> Iterator[ObjectInfo]:
-    for item in oss2.ObjectIteratorV2(_get_bucket(), prefix=prefix):
+    from oss2 import ObjectIteratorV2
+
+    for item in ObjectIteratorV2(_get_bucket(), prefix=prefix):
         yield ObjectInfo(
             key=item.key,
             size=int(item.size or 0),

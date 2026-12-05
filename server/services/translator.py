@@ -6,8 +6,6 @@
 
 import logging
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from services import corrector
 from services.llm_audit import audited_invoke
 
@@ -24,6 +22,9 @@ async def translate_to_chinese(text: str, link_to: dict | None = None) -> str:
     text = (text or "").strip()
     if not text:
         return ""
+
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     result = await audited_invoke(
         corrector._get_client(),
         [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=text)],

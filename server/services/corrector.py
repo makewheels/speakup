@@ -1,9 +1,8 @@
 import asyncio, json, logging, os, re, time
 from datetime import datetime, timezone
+from threading import Lock
 from typing import AsyncGenerator, Literal
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from config import CHAT_API_KEY, CHAT_BASE_URL, CHAT_MODEL, CHAT_THINKING
@@ -28,6 +27,7 @@ from services.corrector_prompts import (
 
 _API_TIMEOUT = 10.0
 _client: FallbackChat | None = None
+_client_lock = Lock()
 logger = logging.getLogger(__name__)
 
 
@@ -75,7 +75,13 @@ def thinking_extra_body(base_url: str) -> dict:
 
 def _get_client() -> FallbackChat:
     global _client
-    if _client is None:
+    if _client is not None:
+        return _client
+    with _client_lock:
+        if _client is not None:
+            return _client
+        from langchain_openai import ChatOpenAI
+
         settings = [("primary", CHAT_API_KEY, CHAT_BASE_URL, CHAT_MODEL), *_fallback_settings()]
         providers = []
         for name, api_key, base_url, model in settings:
@@ -89,7 +95,7 @@ def _get_client() -> FallbackChat:
             )
             providers.append(ChatProvider(name, client))
         _client = FallbackChat(providers)
-    return _client
+        return _client
 
 
 def _fallback_settings() -> list[tuple[str, str, str, str]]:
@@ -161,6 +167,8 @@ def _build_messages(
     round: int = 1,
     mode: str = "scenario",
 ) -> list:
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     free = mode == "free"
     system = FREE_SYSTEM_PROMPT if free else SYSTEM_PROMPT
     if prev_attempt and round > 1:

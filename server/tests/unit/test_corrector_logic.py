@@ -30,7 +30,7 @@ def test_get_client_disables_thinking_for_dashscope(monkeypatch):
         "services.corrector.CHAT_BASE_URL",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
     )
-    monkeypatch.setattr("services.corrector.ChatOpenAI", fake_chat)
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", fake_chat)
 
     assert _get_client().providers[0].client == "client"
 
@@ -42,7 +42,7 @@ def test_get_client_uses_volcengine_thinking_shape(monkeypatch):
     monkeypatch.setattr("services.corrector._client", None)
     monkeypatch.setattr("services.corrector.CHAT_THINKING", False)
     monkeypatch.setattr("services.corrector.CHAT_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
-    monkeypatch.setattr("services.corrector.ChatOpenAI", fake_chat)
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", fake_chat)
 
     assert _get_client().providers[0].client == "client"
     assert fake_chat.call_args.kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
@@ -55,7 +55,7 @@ def test_get_client_uses_deepseek_thinking_shape(monkeypatch):
     monkeypatch.setattr("services.corrector._client", None)
     monkeypatch.setattr("services.corrector.CHAT_THINKING", False)
     monkeypatch.setattr("services.corrector.CHAT_BASE_URL", "https://api.deepseek.com/v1")
-    monkeypatch.setattr("services.corrector.ChatOpenAI", fake_chat)
+    monkeypatch.setattr("langchain_openai.ChatOpenAI", fake_chat)
 
     assert _get_client().providers[0].client == "client"
     assert fake_chat.call_args.kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
