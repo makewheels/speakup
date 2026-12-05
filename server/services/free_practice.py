@@ -13,8 +13,6 @@ import logging
 import re
 from datetime import datetime, timezone
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from db.connection import get_db
 from services import corrector
 from services.llm_audit import audited_invoke, content_to_text
@@ -74,6 +72,8 @@ def _parse_topics(raw: str) -> dict:
 
 async def generate_free_topics(n: int) -> int:
     """调 LLM 批量生成 n 个话题，slug 幂等去重后 insert。返回实际新增条数。"""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     n = max(1, min(int(n or 0), MAX_BATCH))
     messages = [
         SystemMessage(content=GENERATE_SYSTEM_PROMPT),

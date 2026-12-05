@@ -5,8 +5,6 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from pymongo import ReturnDocument
-from pymongo.errors import DuplicateKeyError
 
 from db.connection import get_db
 from services.auth_tokens import assert_same_user, current_user_id
@@ -80,6 +78,8 @@ def _same_create_params(session: dict, req: CreatePracticeRequest) -> bool:
 
 @router.post("")
 async def create_practice(req: CreatePracticeRequest, token_user_id: str = Depends(current_user_id)):
+    from pymongo.errors import DuplicateKeyError
+
     assert_same_user(req.userId, token_user_id)
     user = await get_db().users.find_one(id_filter(token_user_id), {"sourceType": 1})
     source_type = normalize_source_type((user or {}).get("sourceType"))
@@ -148,6 +148,8 @@ async def _claim_next_hint(
     pid: str, token_user_id: str, request_id: str, hints: list[str]
 ) -> dict:
     """原子领取：多标签页并发不重复不越界；同 requestId 已在库里则幂等重放。"""
+    from pymongo import ReturnDocument
+
     current = 0
     while True:
         if current >= len(hints):

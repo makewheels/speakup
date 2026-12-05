@@ -13,8 +13,6 @@ import json
 import re
 from datetime import datetime, timezone
 
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from db.connection import get_db
 from services import public_scenario_service
 from services.corrector import _get_client
@@ -158,6 +156,8 @@ GEN_PROMPT = """你是英语口语教练的出题人。学习者有几个总是�
 
 async def _build_scenario_doc(user_id: str, specs: list[dict]) -> dict:
     """specs: [{"expression": str, "original": str}]。调 LLM 反向出题 + Seedream 配图，落库，返回 doc。"""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     word_lines = "\n".join(
         f"- {s['expression']}（他原来说成：{s.get('original') or '?'}）" for s in specs
     )

@@ -4,8 +4,6 @@ import hashlib
 import re
 from datetime import datetime, timezone
 
-from pymongo import ReturnDocument
-
 from db.connection import get_db
 from utils.data_source import normalize_source_type
 from utils.id_generator import practice_attempt_id
@@ -90,6 +88,8 @@ async def reserve_attempt(
     mode: str,
     free_topic: str,
 ) -> dict:
+    from pymongo import ReturnDocument
+
     practice_id = str(practice["_id"])
     latest = await get_db().practiceAttempts.find_one(
         {"practiceId": practice_id},

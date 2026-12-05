@@ -10,7 +10,6 @@ from pydantic import BaseModel
 
 from db.connection import get_db
 from services import geoip, notifier, oss_storage
-from services.avatar_images import InvalidAvatarImage, build_avatar_variants
 from services.auth_tokens import assert_same_user, create_session, current_user_id
 from services.storage_paths import avatar_key
 from utils.data_source import normalize_source_type
@@ -214,6 +213,8 @@ async def upload_avatar(
     content_type = _avatar_content_type(data)
     if not content_type:
         raise HTTPException(400, "头像仅支持 JPG、PNG 或 WebP")
+
+    from services.avatar_images import InvalidAvatarImage, build_avatar_variants
 
     try:
         variants = build_avatar_variants(data)

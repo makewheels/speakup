@@ -16,7 +16,6 @@ import uuid
 from pathlib import Path
 
 import httpx
-import websockets
 
 from utils import wav as wavutil
 from config import (
@@ -184,6 +183,8 @@ async def _transcribe_dashscope(audio_bytes: bytes, suffix: str) -> str:
 
 
 async def _transcribe_volcengine(audio_bytes: bytes, suffix: str) -> str:
+    import websockets
+
     pcm = wavutil.to_pcm(audio_bytes)  # WAV → 裸 PCM，不重编码
     headers = {
         "Authorization": f"Bearer {VOICE_API_KEY}",
