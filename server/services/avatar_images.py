@@ -1,9 +1,19 @@
 """头像解码、隐私清理和尺寸派生。"""
 
+from __future__ import annotations
+
+try:  # Pillow 是可选依赖，见 pyproject 的 avatar extra
+    from PIL import Image, ImageOps, UnidentifiedImageError
+except ImportError:  # pragma: no cover
+    Image = None  # type: ignore[assignment]
+    ImageOps = None  # type: ignore[assignment]
+
+    class UnidentifiedImageError(OSError):  # type: ignore[no-redef]
+        pass
+
 from dataclasses import dataclass
 from io import BytesIO
 
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 ORIGINAL_SIZE = 1024
@@ -23,7 +33,14 @@ class AvatarVariants:
     thumbnail_size: int
 
 
-def _open_image(data: bytes) -> Image.Image:
+def _require_pil():
+    """Pillow 只在头像处理时需要；运行包里默认不装（省 18MB）。"""
+    if Image is None:  # pragma: no cover - 部署环境未安装 Pillow
+        raise InvalidAvatarImage("头像处理未启用")
+
+
+def _open_image(data: bytes):
+    _require_pil()
     try:
         image = Image.open(BytesIO(data))
         if image.width * image.height > MAX_IMAGE_PIXELS:
@@ -32,7 +49,7 @@ def _open_image(data: bytes) -> Image.Image:
         return ImageOps.exif_transpose(image)
     except InvalidAvatarImage:
         raise
-    except (Image.DecompressionBombError, OSError, UnidentifiedImageError) as exc:
+    except (OSError, UnidentifiedImageError) as exc:
         raise InvalidAvatarImage("无法读取头像图片") from exc
 
 

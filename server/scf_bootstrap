@@ -1,6 +1,17 @@
 #!/bin/bash
-# 腾讯云 SCF 自定义运行时入口：SCF 会把请求转发到 9000 端口
 set -e
 cd "$(dirname "$0")"
-export PORT="${PORT:-9000}"
-exec python3 -m adapters.serve
+
+if [[ -x .venv/bin/python3 ]]; then
+    python="$PWD/.venv/bin/python3"
+elif [[ -x /var/lang/python312/bin/python3.12 ]]; then
+    python=/var/lang/python312/bin/python3.12
+else
+    python="$(command -v python3)"
+fi
+
+host=127.0.0.1
+if [[ "${TENCENTCLOUD_RUNENV:-}" == SCF ]]; then
+    host=0.0.0.0
+fi
+exec "$python" -m uvicorn main:app --host "$host" --port 9000 --log-level warning
