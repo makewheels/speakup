@@ -4,7 +4,6 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, ValidationError
-from pymongo import ReturnDocument
 
 from db.connection import get_db
 from services import geoip, notifier
@@ -69,6 +68,8 @@ async def _save_feedback(
     images = new_images or []
 
     if req.type == "practice":
+        from pymongo import ReturnDocument
+
         if not req.practiceId:
             raise HTTPException(400, "练习反馈需要 practiceId")
         practice = await get_db().practiceSessions.find_one(

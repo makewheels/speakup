@@ -6,9 +6,6 @@ import time
 from contextlib import aclosing
 from dataclasses import dataclass, field
 
-from langchain_core.messages import AIMessageChunk
-from openai import APIError
-
 from services.llm_audit import client_params, content_to_text
 
 logger = logging.getLogger(__name__)
@@ -53,6 +50,8 @@ class FallbackChat:
         }
 
     async def ainvoke(self, messages):
+        from openai import APIError
+
         attempts = []
         for provider in self._candidates():
             try:
@@ -84,6 +83,9 @@ class FallbackChat:
                 yield chunk
 
     async def astream(self, messages):
+        from langchain_core.messages import AIMessageChunk
+        from openai import APIError
+
         attempts = []
         needs_reset = False
         for provider in self._candidates():

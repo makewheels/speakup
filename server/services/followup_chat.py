@@ -6,8 +6,6 @@ import time
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-
 from services.corrector import _get_client, _scenario_block
 from services.chat_fallback import ProvidersUnavailableError
 from services.llm_audit import (
@@ -61,6 +59,8 @@ def _followup_context(scenario: dict | None, attempt: dict | None) -> str:
 def _build_followup_messages(
     scenario: dict | None, attempt: dict | None, history: list | None, question: str
 ) -> list:
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
     system = FOLLOWUP_SYSTEM + "\n\n本次练习的上下文：\n" + _followup_context(scenario, attempt)
     messages: list = [SystemMessage(content=system)]
     for turn in history or []:
