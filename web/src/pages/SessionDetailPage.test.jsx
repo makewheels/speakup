@@ -65,14 +65,14 @@ function setup(practiceId = "sess_1") {
   );
 }
 
-describe("SessionDetailPage", () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    vi.clearAllMocks();
-    const { api } = await import("../api/client.js");
-    api.listMyFeedbacks.mockResolvedValue([]);
-  });
+beforeEach(async () => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  const { api } = await import("../api/client.js");
+  api.listMyFeedbacks.mockResolvedValue([]);
+});
 
+describe("SessionDetailPage · session overview", () => {
   it("shows the practice feedback bar on the history detail page", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue(SESSION);
@@ -184,7 +184,9 @@ describe("SessionDetailPage", () => {
       ).toBeInTheDocument(),
     );
   });
+});
 
+describe("SessionDetailPage · attempt feedback", () => {
   it("uses gap pairs instead of repeating the whole transcript", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue(SESSION);
@@ -289,7 +291,9 @@ describe("SessionDetailPage", () => {
       expect(screen.queryByText("Second try")).not.toBeInTheDocument();
     });
   });
+});
 
+describe("SessionDetailPage · sharing", () => {
   it("shows only the compact Feedback and Share actions when not shared", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue(SESSION);
@@ -344,7 +348,9 @@ describe("SessionDetailPage", () => {
     });
     vi.unstubAllGlobals();
   });
+});
 
+describe("SessionDetailPage · coach chat", () => {
   it("ask-the-coach: shows input on latest attempt and sends a question via chatStream", async () => {
     const { api, chatStream } = await import("../api/client.js");
     api.getPractice.mockResolvedValue(SESSION);

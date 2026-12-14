@@ -9,6 +9,21 @@ import { formatDateTime } from "../lib/formatDateTime.js";
 const lastGaps = (session) =>
   session.attempts?.[session.attempts.length - 1]?.gaps?.length ?? 0;
 
+function groupSessions(shown, t) {
+  // 按题目(scenarioId)分组：同一场景练多次 = 一个题目，点开看每次
+  const map = new Map();
+  for (const s of shown) {
+    const key = s.scenarioId || s._id;
+    if (!map.has(key)) {
+      map.set(key, { key, title: s.title || s.topic || t("history.defaultTitle"), thumb: s.imageUrl || "", sessions: [] });
+    }
+    map.get(key).sessions.push(s);
+  }
+  return [...map.values()].sort(
+    (a, b) => new Date(b.sessions[0].createdAt) - new Date(a.sessions[0].createdAt)
+  );
+}
+
 export default function HistoryPage() {
   const { user } = useUser();
   const navigate = useNavigate();
@@ -66,18 +81,7 @@ export default function HistoryPage() {
     );
   }
 
-  // 按题目(scenarioId)分组：同一场景练多次 = 一个题目，点开看每次
-  const map = new Map();
-  for (const s of shown) {
-    const key = s.scenarioId || s._id;
-    if (!map.has(key)) {
-      map.set(key, { key, title: s.title || s.topic || t("history.defaultTitle"), thumb: s.imageUrl || "", sessions: [] });
-    }
-    map.get(key).sessions.push(s);
-  }
-  const groups = [...map.values()].sort(
-    (a, b) => new Date(b.sessions[0].createdAt) - new Date(a.sessions[0].createdAt)
-  );
+  const groups = groupSessions(shown, t);
 
   return (
     <div className="history-page">

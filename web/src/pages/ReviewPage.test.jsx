@@ -31,11 +31,13 @@ vi.mock("../utils/tts.js", () => ({
   isCached: vi.fn().mockReturnValue(false),
 }));
 
-describe("ReviewPage", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    vi.clearAllMocks();
-  });
+function resetReviewMocks() {
+  localStorage.clear();
+  vi.clearAllMocks();
+}
+
+describe("ReviewPage · loading and card content", () => {
+  beforeEach(resetReviewMocks);
 
   it("shows loading while fetching", async () => {
     const { api } = await import("../api/client.js");
@@ -112,6 +114,10 @@ describe("ReviewPage", () => {
       expect(screen.getByText("Prompt unavailable — tap to see the answer")).toBeInTheDocument(),
     );
   });
+});
+
+describe("ReviewPage · grading and queue order", () => {
+  beforeEach(resetReviewMocks);
 
   it("'Got it' retires the item and calls reviewItem(true)", async () => {
     const { api } = await import("../api/client.js");

@@ -10,11 +10,11 @@ vi.mock("../utils/tts.js", () => ({
   isCached: vi.fn().mockReturnValue(false),
 }));
 
-describe("SpeakBtn", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
+describe("SpeakBtn · rendering and synthesis", () => {
   it("renders nothing when text is empty string", () => {
     const { container } = render(<SpeakBtn text="" />);
     expect(container.firstChild).toBeNull();
@@ -79,7 +79,9 @@ describe("SpeakBtn", () => {
 
     resolveSpeak(null);
   });
+});
 
+describe("SpeakBtn · playback and reset", () => {
   it("shows Stop button after speak resolves with an Audio object", async () => {
     const { speak } = await import("../utils/tts.js");
     const mockAudio = { addEventListener: vi.fn() };

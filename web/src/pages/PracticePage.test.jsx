@@ -46,23 +46,23 @@ const VIDEO_MEDIA = {
 const SESSION = { ...BASE_SESSION, ...VIDEO_MEDIA };
 const SESSION_B = { ...BASE_SESSION_B, ...VIDEO_MEDIA };
 
-describe("PracticePage", () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    sessionStorage.clear();
-    vi.clearAllMocks();
-    const { api } = await import("../api/client.js");
-    api.nextScenario.mockResolvedValue(SCENARIO_B);
-    api.nextFreeTopic.mockResolvedValue({ _id: "ft_1", text: "A topic", zh: "话题" });
-    api.createPractice.mockResolvedValue(SESSION_B);
-    api.getPractice.mockResolvedValue(SESSION);
-    api.transcribeAudio.mockResolvedValue({ text: "Can you redo my latte" });
-    api.uploadRecording.mockResolvedValue({});
-    api.addReviewItems.mockResolvedValue({ ids: ["rv_1"] });
-    api.deleteReviewItem.mockResolvedValue({});
-    installMediaStubs();
-  });
+beforeEach(async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+  const { api } = await import("../api/client.js");
+  api.nextScenario.mockResolvedValue(SCENARIO_B);
+  api.nextFreeTopic.mockResolvedValue({ _id: "ft_1", text: "A topic", zh: "话题" });
+  api.createPractice.mockResolvedValue(SESSION_B);
+  api.getPractice.mockResolvedValue(SESSION);
+  api.transcribeAudio.mockResolvedValue({ text: "Can you redo my latte" });
+  api.uploadRecording.mockResolvedValue({});
+  api.addReviewItems.mockResolvedValue({ ids: ["rv_1"] });
+  api.deleteReviewItem.mockResolvedValue({});
+  installMediaStubs();
+});
 
+describe("PracticePage · session loading and scenario changes", () => {
   // ── 初始加载 ────────────────────────────────────────────
 
   it("shows loading prompt immediately", () => {
@@ -192,9 +192,9 @@ describe("PracticePage", () => {
       })),
     );
   });
+});
 
-  // ── 录音按钮 ──────────────────────────────────────────
-
+describe("PracticePage · readiness and preferences", () => {
   it("record button is disabled while loading", () => {
     setup("/practice/sess_abc");
     const micBtn = document.querySelector(".su-rec");
@@ -251,9 +251,9 @@ describe("PracticePage", () => {
       expect(screen.getByText(/The library is being filled in/)).toBeInTheDocument(),
     );
   });
+});
 
-  // ── 录音 → 转写 → review ───────────────────────────────
-
+describe("PracticePage · recording and evaluation", () => {
   it("requests microphone and shows recording UI after tapping start", async () => {
     setup("/practice/sess_abc");
     await waitFor(() => screen.getByText("Tap once to record"));
@@ -335,7 +335,9 @@ describe("PracticePage", () => {
     // practiceId 变空、useEffect 误走"无 practiceId"分支自动开新题
     expect(api.nextScenario).toHaveBeenCalledTimes(1);
   });
+});
 
+describe("PracticePage · transcript fallback and recording controls", () => {
   it("allows manual transcript and review when cloud transcription fails", async () => {
     const { api, correctStream } = await import("../api/client.js");
     api.transcribeAudio.mockRejectedValue(new Error("asr down"));
@@ -424,9 +426,9 @@ describe("PracticePage", () => {
     await userEvent.click(document.querySelector(".su-rec"));
     await waitFor(() => expect(api.transcribeAudio).toHaveBeenCalled());
   });
+});
 
-  // ── 重说不封顶 ─────────────────────────────────────────
-
+describe("PracticePage · subsequent attempts", () => {
   it("keeps a plain retry label after two attempts while the badge shows the round", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue({
@@ -441,5 +443,4 @@ describe("PracticePage", () => {
     expect(screen.getByRole("button", { name: "Say it again" })).toBeInTheDocument();
     expect(screen.getByText(/Next/)).toBeInTheDocument();
   });
-
 });

@@ -40,6 +40,36 @@ function startElapsedTimer({ timerRef, secondsRef, pausedRef, setElapsed }) {
   }, 1000);
 }
 
+async function handleRecorderStop(blob, stream, {
+  audioChunksRef,
+  completeRef,
+  discardRef,
+  pausedRef,
+  setPaused,
+  setRecordingUrl,
+  timerRef,
+}) {
+  stream.getTracks().forEach((tr) => tr.stop());
+  clearInterval(timerRef.current);
+  setPaused(false);
+  pausedRef.current = false;
+  if (discardRef.current) {
+    // 「重录」触发的停止：关掉麦克风即可，不回调，录音直接丢弃
+    discardRef.current = false;
+    return;
+  }
+  // 在浏览器里转成 16k 单声道 WAV：服务端（云函数）不再依赖 ffmpeg
+  let wavBlob = blob;
+  try {
+    wavBlob = await toWav16kMono(blob);
+  } catch (err) {
+    console.warn("本地转码失败，退回原始录音（服务端可能拒绝）:", err);
+  }
+  audioChunksRef.current = wavBlob;
+  setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(wavBlob); });
+  completeRef.current?.(wavBlob);
+}
+
 /**
  * MediaRecorder 录音机封装：计时、暂停、重录丢弃与本地回放 URL 都在这里，
  * 页面只关心「录完了拿 blob 去转写」。正常停止时调 onComplete，重录丢弃不调。
@@ -81,28 +111,6 @@ export default function usePracticeRecorder() {
     setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return url || ""; });
   };
 
-  const handleRecorderStop = async (blob, stream) => {
-    stream.getTracks().forEach((tr) => tr.stop());
-    clearInterval(timerRef.current);
-    setPaused(false);
-    pausedRef.current = false;
-    if (discardRef.current) {
-      // 「重录」触发的停止：关掉麦克风即可，不回调，录音直接丢弃
-      discardRef.current = false;
-      return;
-    }
-    // 在浏览器里转成 16k 单声道 WAV：服务端（云函数）不再依赖 ffmpeg
-    let wavBlob = blob;
-    try {
-      wavBlob = await toWav16kMono(blob);
-    } catch (err) {
-      console.warn("本地转码失败，退回原始录音（服务端可能拒绝）:", err);
-    }
-    audioChunksRef.current = wavBlob;
-    setRecordingUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(wavBlob); });
-    completeRef.current?.(wavBlob);
-  };
-
   const startCapture = useCallback(async ({ onComplete, onMicError } = {}) => {
     audioChunksRef.current = null;
     releaseRecordingUrl();
@@ -116,7 +124,17 @@ export default function usePracticeRecorder() {
     // 全平台统一走 MediaRecorder + 后端 DashScope Qwen ASR。
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = buildMediaRecorder(stream, handleRecorderStop);
+      const recorder = buildMediaRecorder(stream, (blob, recordingStream) =>
+        handleRecorderStop(blob, recordingStream, {
+          audioChunksRef,
+          completeRef,
+          discardRef,
+          pausedRef,
+          setPaused,
+          setRecordingUrl,
+          timerRef,
+        }),
+      );
       setPauseSupported(typeof recorder.pause === "function");
       recorder.start(1000);
       mediaRecorderRef.current = recorder;

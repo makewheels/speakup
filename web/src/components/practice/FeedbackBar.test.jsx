@@ -31,24 +31,24 @@ async function openFeedback() {
 
 // submitFeedback 在 beforeEach 里 mock 成回显提交数据（模拟后端 upsert 返回）
 
-describe("FeedbackBar", () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    vi.clearAllMocks();
-    const { api } = await import("../../api/client.js");
-    api.listMyFeedbacks.mockResolvedValue([]); // 默认未反馈
-    api.submitFeedback.mockImplementation(async (data) => ({
-      _id: "fb_new",
-      type: data.type,
-      rating: data.rating,
-      tags: data.tags,
-      comment: data.comment,
-      practiceId: data.practiceId,
-      attemptIndex: data.attemptIndex,
-      snapshot: data.snapshot,
-    }));
-  });
+beforeEach(async () => {
+  localStorage.clear();
+  vi.clearAllMocks();
+  const { api } = await import("../../api/client.js");
+  api.listMyFeedbacks.mockResolvedValue([]); // 默认未反馈
+  api.submitFeedback.mockImplementation(async (data) => ({
+    _id: "fb_new",
+    type: data.type,
+    rating: data.rating,
+    tags: data.tags,
+    comment: data.comment,
+    practiceId: data.practiceId,
+    attemptIndex: data.attemptIndex,
+    snapshot: data.snapshot,
+  }));
+});
 
+describe("FeedbackBar · opening and positive feedback", () => {
   it("renders nothing without practiceId", () => {
     setup({ practiceId: undefined });
     expect(screen.queryByText("Was this AI feedback helpful?")).not.toBeInTheDocument();
@@ -120,7 +120,9 @@ describe("FeedbackBar", () => {
       files,
     ));
   });
+});
 
+describe("FeedbackBar · negative feedback and editing", () => {
   it("expands reason tags on thumbs-down and submits bad with selected tags", async () => {
     const { api } = await import("../../api/client.js");
     setup();

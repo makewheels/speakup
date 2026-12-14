@@ -42,30 +42,30 @@ vi.mock("../utils/tts.js", () => ({
   isCached: vi.fn().mockReturnValue(false),
 }));
 
-describe("PracticePage feedback", () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    sessionStorage.clear();
-    vi.clearAllMocks();
-    const { api } = await import("../api/client.js");
-    api.nextScenario.mockResolvedValue(SCENARIO_B);
-    api.createPractice.mockResolvedValue(SESSION_B);
-    api.getPractice.mockResolvedValue(SESSION);
-    api.transcribeAudio.mockResolvedValue({ text: "Can you redo my latte" });
-    api.uploadRecording.mockResolvedValue({});
-    api.addReviewItems.mockResolvedValue({ ids: ["rv_1"] });
-    api.deleteReviewItem.mockResolvedValue({});
-    api.sharePractice.mockResolvedValue({ shareToken: "tok_result" });
-    api.unsharePractice.mockResolvedValue({ ok: true });
-    api.submitFeedback.mockResolvedValue({});
-    api.listMyFeedbacks.mockResolvedValue([]);
-    installMediaStubs();
-  });
+beforeEach(async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+  const { api } = await import("../api/client.js");
+  api.nextScenario.mockResolvedValue(SCENARIO_B);
+  api.createPractice.mockResolvedValue(SESSION_B);
+  api.getPractice.mockResolvedValue(SESSION);
+  api.transcribeAudio.mockResolvedValue({ text: "Can you redo my latte" });
+  api.uploadRecording.mockResolvedValue({});
+  api.addReviewItems.mockResolvedValue({ ids: ["rv_1"] });
+  api.deleteReviewItem.mockResolvedValue({});
+  api.sharePractice.mockResolvedValue({ shareToken: "tok_result" });
+  api.unsharePractice.mockResolvedValue({ ok: true });
+  api.submitFeedback.mockResolvedValue({});
+  api.listMyFeedbacks.mockResolvedValue([]);
+  installMediaStubs();
+});
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
+describe("PracticePage feedback · restoring results", () => {
   it("restores the feedback view from the latest attempt when URL has ?result=1", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue({
@@ -129,7 +129,9 @@ describe("PracticePage feedback", () => {
       Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
+});
 
+describe("PracticePage feedback · coach chat and completed evaluation", () => {
   it("追问：发送问题后流式回答渲染、并以本练习上下文调用 chatStream", async () => {
     const { api, chatStream } = await import("../api/client.js");
     api.getPractice.mockResolvedValue({
@@ -211,7 +213,9 @@ describe("PracticePage feedback", () => {
     expect(api.nextScenario).not.toHaveBeenCalled();
     await waitFor(() => expect(api.uploadRecording).toHaveBeenCalled());
   });
+});
 
+describe("PracticePage feedback · empty and answer-only results", () => {
   it("stays on review and alerts when AI returns no usable feedback", async () => {
     const { correctStream } = await import("../api/client.js");
     vi.spyOn(window, "alert").mockImplementation(() => {});
@@ -269,7 +273,9 @@ describe("PracticePage feedback", () => {
     expect(screen.queryByText("AI did not return usable corrections. Try Review now again.")).not.toBeInTheDocument();
     expect(window.alert).not.toHaveBeenCalled();
   });
+});
 
+describe("PracticePage feedback · second-round progress", () => {
   it("renders progress block (passed verdict + fixed/remaining chips) in feedback", async () => {
     const { correctStream } = await import("../api/client.js");
     correctStream.mockImplementation((_data, { onDone }) => {
@@ -348,7 +354,9 @@ describe("PracticePage feedback", () => {
     await waitFor(() => screen.getByText("Tap once to record"));
     expect(screen.getByText("Attempt #2")).toBeInTheDocument();
   });
+});
 
+describe("PracticePage feedback · errors and next actions", () => {
   it("returns to review phase and alerts when correctStream errors", async () => {
     const { correctStream } = await import("../api/client.js");
     vi.spyOn(window, "alert").mockImplementation(() => {});
@@ -422,7 +430,9 @@ describe("PracticePage feedback", () => {
       ),
     );
   });
+});
 
+describe("PracticePage feedback · review collection", () => {
   it("adds a gap to Review and toggles to 'In Review'", async () => {
     const { api } = await import("../api/client.js");
     api.getPractice.mockResolvedValue({
@@ -475,5 +485,4 @@ describe("PracticePage feedback", () => {
     expect(api.deleteReviewItem).toHaveBeenCalledWith("rv_existing", USER.userId);
     await waitFor(() => expect(screen.getByText("Add to Review")).toBeInTheDocument());
   });
-
 });

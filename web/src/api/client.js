@@ -58,18 +58,13 @@ async function request(path, options = {}) {
   }
 }
 
-/**
- * 流式 AI 评估。使用 SSE（fetch + ReadableStream）。
- * handlers: { onStarted({attemptId, round}), onChunk(text), onDone({result, attemptId, autoSaved}), onError(err) }
- * 返回 AbortController，调用方可 .abort() 取消。
- */
-export function correctStream(data, { onStarted, onChunk, onReset, onDone, onError } = {}) {
+function startStream(path, data, onEvent, onError) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 120_000);
 
   (async () => {
     try {
-      const res = await fetch(`${BASE}/correct/stream`, {
+      const res = await fetch(`${BASE}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify(data),
@@ -95,16 +90,7 @@ export function correctStream(data, { onStarted, onChunk, onReset, onDone, onErr
           if (!part.startsWith("data: ")) continue;
           try {
             const event = JSON.parse(part.slice(6));
-            if (event.type === "started") onStarted?.({ attemptId: event.attemptId, round: event.round });
-            else if (event.type === "chunk") onChunk?.(event.text);
-            else if (event.type === "reset") onReset?.();
-            else if (event.type === "done") onDone?.({
-              result: event.result,
-              attemptId: event.attemptId,
-              autoSaved: event.autoSaved,
-              round: event.round,
-            });
-            else if (event.type === "error") onError?.(new Error(event.message));
+            onEvent(event);
           } catch {
             // 忽略不完整或非 JSON 的 SSE 片段，等待下一帧继续解析。
           }
@@ -122,61 +108,60 @@ export function correctStream(data, { onStarted, onChunk, onReset, onDone, onErr
 }
 
 /**
+ * 流式 AI 评估。使用 SSE（fetch + ReadableStream）。
+ * handlers: { onStarted({attemptId, round}), onChunk(text), onDone({result, attemptId, autoSaved}), onError(err) }
+ * 返回 AbortController，调用方可 .abort() 取消。
+ */
+export function correctStream(data, { onStarted, onChunk, onReset, onDone, onError } = {}) {
+  return startStream("/correct/stream", data, (event) => {
+    switch (event.type) {
+      case "started":
+        onStarted?.({ attemptId: event.attemptId, round: event.round });
+        break;
+      case "chunk":
+        onChunk?.(event.text);
+        break;
+      case "reset":
+        onReset?.();
+        break;
+      case "done":
+        onDone?.({
+          result: event.result,
+          attemptId: event.attemptId,
+          autoSaved: event.autoSaved,
+          round: event.round,
+        });
+        break;
+      case "error":
+        onError?.(new Error(event.message));
+        break;
+    }
+  }, onError);
+}
+
+/**
  * 追问对话流式（基于本次练习反馈继续问 AI）。SSE 纯文本。
  * data: { userId, practiceId, attemptIndex?, question }
  * handlers: { onChunk(text), onDone({text}), onError(err) }
  * 返回 AbortController。
  */
 export function chatStream(data, { onChunk, onReset, onDone, onError } = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 120_000);
-
-  (async () => {
-    try {
-      const res = await fetch(`${BASE}/correct/chat/stream`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify(data),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        clearStoredUserOnUnauthorized(res.status);
-        throw new Error(err.detail || err.error || "请求失败");
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() ?? "";
-        for (const part of parts) {
-          if (!part.startsWith("data: ")) continue;
-          try {
-            const event = JSON.parse(part.slice(6));
-            if (event.type === "chunk") onChunk?.(event.text);
-            else if (event.type === "reset") onReset?.();
-            else if (event.type === "done") onDone?.({ text: event.text });
-            else if (event.type === "error") onError?.(new Error(event.message));
-          } catch {
-            // 忽略不完整或非 JSON 的 SSE 片段，等待下一帧继续解析。
-          }
-        }
-      }
-    } catch (e) {
-      if (e.name === "AbortError") onError?.(new Error("请求超时，请重试"));
-      else onError?.(e);
-    } finally {
-      clearTimeout(timer);
+  return startStream("/correct/chat/stream", data, (event) => {
+    switch (event.type) {
+      case "chunk":
+        onChunk?.(event.text);
+        break;
+      case "reset":
+        onReset?.();
+        break;
+      case "done":
+        onDone?.({ text: event.text });
+        break;
+      case "error":
+        onError?.(new Error(event.message));
+        break;
     }
-  })();
-
-  return controller;
+  }, onError);
 }
 
 export const api = {

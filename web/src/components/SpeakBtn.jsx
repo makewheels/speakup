@@ -3,6 +3,18 @@ import Icon from "./Icon.jsx";
 import { useT } from "../i18n/useI18n.js";
 import { speak, stop, isCached } from "../utils/tts.js";
 
+function SpeakButtonIcon({ state, size }) {
+  if (state === "loading") {
+    return (
+      <span className="spk-gen">
+        <i>·</i><i>·</i><i>·</i>
+      </span>
+    );
+  }
+
+  return <Icon name={state === "playing" ? "stop" : "volume"} size={size} />;
+}
+
 // 点击 → 没缓存就先合成（显示「生成中」动画文字），合成完播放；缓存命中直接播放。
 // 三态：idle(喇叭) / loading(生成中动画点) / playing(停止键+实心高亮)，播放中再点即停。
 // practiceId + attemptId + purpose：决定朗读音频在该 Attempt 下的业务目录。
@@ -56,15 +68,7 @@ export default function SpeakBtn({
       onClick={onClick}
       disabled={state === "loading"}
     >
-      {state === "loading" ? (
-        <span className="spk-gen">
-          <i>·</i><i>·</i><i>·</i>
-        </span>
-      ) : state === "playing" ? (
-        <Icon name="stop" size={size} />
-      ) : (
-        <Icon name="volume" size={size} />
-      )}
+      <SpeakButtonIcon state={state} size={size} />
       {label && <span>{label}</span>}
     </button>
   );
