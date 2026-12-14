@@ -15,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY server/pyproject.toml server/uv.lock ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra avatar
 COPY server/ ./
 COPY --from=web /web/dist ./static
 # IP 归属地离线库（约 11MB，不入 Git）：构建时拉一份进镜像；

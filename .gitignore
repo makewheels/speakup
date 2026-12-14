@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/build/speakup-code.zip
 .env
 .env.*
 !.env.example
