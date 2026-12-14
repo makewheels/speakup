@@ -14,6 +14,98 @@ const PRACTICE_TAGS = [
   "summary_bad",
 ];
 
+function SubmittedFeedback({ busy, existing, onEdit, t }) {
+  return (
+    <>
+      <div className="fb-bar-q">{t("feedback.practiceQ")}</div>
+      <div className="fb-existing">
+        <span className="fb-existing-rating">{existing.rating === "good" ? "👍" : "👎"}</span>
+        {existing.tags?.length > 0 && (
+          <div className="fb-existing-tags">
+            {existing.tags.map((key) => (
+              <span key={key} className="fb-tag active">{t(`feedback.tag.${key}`)}</span>
+            ))}
+          </div>
+        )}
+        {existing.comment && <p className="fb-existing-comment">{existing.comment}</p>}
+      </div>
+      <FeedbackImagePicker disabled existingImages={existing.images || []} files={[]} />
+      <button className="fb-edit-btn" onClick={onEdit} disabled={busy}>
+        {t("feedback.edit")}
+      </button>
+    </>
+  );
+}
+
+function FeedbackForm({
+  busy,
+  comment,
+  existing,
+  images,
+  setComment,
+  setImages,
+  setStatus,
+  status,
+  submit,
+  t,
+  tags,
+  toggleTag,
+}) {
+  return (
+    <>
+      <div className="fb-bar-q">{t("feedback.practiceQ")}</div>
+      <textarea
+        className="fb-bar-input"
+        rows={2}
+        value={comment}
+        placeholder={t("feedback.commentPh")}
+        onChange={(event) => setComment(event.target.value)}
+        disabled={busy}
+      />
+      <FeedbackImagePicker
+        disabled={busy}
+        existingImages={existing?.images || []}
+        files={images}
+        onChange={setImages}
+      />
+      <div className="fb-bar-thumbs">
+        <button className="fb-thumb" onClick={() => submit("good")} disabled={busy} aria-label={t("feedback.good")}>
+          👍
+        </button>
+        <button
+          className="fb-thumb"
+          onClick={() => setStatus((value) => (
+            value === "expanded_bad" ? "thumbs" : "expanded_bad"
+          ))}
+          disabled={busy}
+          aria-label={t("feedback.bad")}
+        >
+          👎
+        </button>
+      </div>
+      {status === "expanded_bad" && (
+        <div className="fb-bar-expand">
+          <div className="fb-bar-tags">
+            {PRACTICE_TAGS.map((key) => (
+              <button
+                key={key}
+                className={"fb-tag" + (tags.includes(key) ? " active" : "")}
+                onClick={() => toggleTag(key)}
+              >
+                {t(`feedback.tag.${key}`)}
+              </button>
+            ))}
+          </div>
+          <button className="su-btn su-btn-primary" onClick={() => submit("bad")} disabled={busy}>
+            {t("feedback.submit")}
+          </button>
+        </div>
+      )}
+      {status === "error" && <p className="fb-bar-err">{t("feedback.failed")}</p>}
+    </>
+  );
+}
+
 export default function FeedbackBar({ practiceId, attemptId, attemptIndex, snapshot, compact = false }) {
   const t = useT();
   const { user } = useUser();
@@ -104,76 +196,22 @@ export default function FeedbackBar({ practiceId, attemptId, attemptIndex, snaps
           {status === "loading" ? (
             <p className="fb-bar-q">{t("common.loadingDots")}</p>
           ) : status === "submitted" && existing ? (
-            <>
-              <div className="fb-bar-q">{t("feedback.practiceQ")}</div>
-              <div className="fb-existing">
-                <span className="fb-existing-rating">{existing.rating === "good" ? "👍" : "👎"}</span>
-                {existing.tags?.length > 0 && (
-                  <div className="fb-existing-tags">
-                    {existing.tags.map((key) => (
-                      <span key={key} className="fb-tag active">{t(`feedback.tag.${key}`)}</span>
-                    ))}
-                  </div>
-                )}
-                {existing.comment && <p className="fb-existing-comment">{existing.comment}</p>}
-              </div>
-              <FeedbackImagePicker disabled existingImages={existing.images || []} files={[]} />
-              <button className="fb-edit-btn" onClick={() => setStatus("thumbs")} disabled={busy}>
-                {t("feedback.edit")}
-              </button>
-            </>
+            <SubmittedFeedback busy={busy} existing={existing} onEdit={() => setStatus("thumbs")} t={t} />
           ) : (
-            <>
-              <div className="fb-bar-q">{t("feedback.practiceQ")}</div>
-              <textarea
-                className="fb-bar-input"
-                rows={2}
-                value={comment}
-                placeholder={t("feedback.commentPh")}
-                onChange={(event) => setComment(event.target.value)}
-                disabled={busy}
-              />
-              <FeedbackImagePicker
-                disabled={busy}
-                existingImages={existing?.images || []}
-                files={images}
-                onChange={setImages}
-              />
-              <div className="fb-bar-thumbs">
-                <button className="fb-thumb" onClick={() => submit("good")} disabled={busy} aria-label={t("feedback.good")}>
-                  👍
-                </button>
-                <button
-                  className="fb-thumb"
-                  onClick={() => setStatus((value) => (
-                    value === "expanded_bad" ? "thumbs" : "expanded_bad"
-                  ))}
-                  disabled={busy}
-                  aria-label={t("feedback.bad")}
-                >
-                  👎
-                </button>
-              </div>
-              {status === "expanded_bad" && (
-                <div className="fb-bar-expand">
-                  <div className="fb-bar-tags">
-                    {PRACTICE_TAGS.map((key) => (
-                      <button
-                        key={key}
-                        className={"fb-tag" + (tags.includes(key) ? " active" : "")}
-                        onClick={() => toggleTag(key)}
-                      >
-                        {t(`feedback.tag.${key}`)}
-                      </button>
-                    ))}
-                  </div>
-                  <button className="su-btn su-btn-primary" onClick={() => submit("bad")} disabled={busy}>
-                    {t("feedback.submit")}
-                  </button>
-                </div>
-              )}
-              {status === "error" && <p className="fb-bar-err">{t("feedback.failed")}</p>}
-            </>
+            <FeedbackForm
+              busy={busy}
+              comment={comment}
+              existing={existing}
+              images={images}
+              setComment={setComment}
+              setImages={setImages}
+              setStatus={setStatus}
+              status={status}
+              submit={submit}
+              t={t}
+              tags={tags}
+              toggleTag={toggleTag}
+            />
           )}
         </div>
       )}
